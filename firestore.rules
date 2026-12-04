@@ -1,0 +1,247 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidModItem(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 80 &&
+             data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 160 &&
+             data.description is string && data.description.size() >= 10 && data.description.size() <= 4000 &&
+             data.category in ['MOD', 'ADDON', 'BEHAVIOR_PACK', 'RESOURCE_PACK'] &&
+             data.subCategory in ['WEAPONS_ARMOR', 'MOBS_BOSSES', 'TECH_REDSTONE', 'BIOMES_WORLDS', 'UTILITY_UI', 'MAGIC_RPG', 'SURVIVAL', 'FURNITURE'] &&
+             data.format in ['MCADDON', 'MCPACK', 'MCWORLD', 'ZIP'] &&
+             data.modVersion is string && data.modVersion.size() >= 1 && data.modVersion.size() <= 30 &&
+             data.mcVersion is string && data.mcVersion.size() >= 1 && data.mcVersion.size() <= 30 &&
+             data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 160 &&
+             data.fileSizeBytes is int && data.fileSizeBytes >= 0 &&
+             data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 500 &&
+             data.coverPreset is string && data.coverPreset.size() >= 1 && data.coverPreset.size() <= 40 &&
+             (!('coverBase64' in data) || (data.coverBase64 is string && data.coverBase64.size() <= 180000)) &&
+             (!('externalUrl' in data) || (data.externalUrl is string && data.externalUrl.size() <= 500)) &&
+             data.tags is list && data.tags.size() <= 8 && (data.tags.size() == 0 || data.tags[0] is string) &&
+             data.changelog is string && data.changelog.size() <= 2000 &&
+             data.status in ['UPLOADING', 'PUBLISHED'] &&
+             data.downloadCount is int && data.downloadCount >= 0 &&
+             (data.ratingSum is int || data.ratingSum is float) && data.ratingSum >= 0 &&
+             data.ratingCount is int && data.ratingCount >= 0 &&
+             (data.ratingAvg is int || data.ratingAvg is float) && data.ratingAvg >= 0 && data.ratingAvg <= 5 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidModChunk(data) {
+      return data.modId is string && data.modId.size() >= 1 && data.modId.size() <= 128 &&
+             data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex < 500 &&
+             data.dataBase64 is string && data.dataBase64.size() >= 1 && data.dataBase64.size() <= 900000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidModReview(data) {
+      return data.modId is string && data.modId.size() >= 1 && data.modId.size() <= 128 &&
+             data.modStatus == 'PUBLISHED' &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             data.comment is string && data.comment.size() >= 1 && data.comment.size() <= 600 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBookmark(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.modId is string && data.modId.size() >= 1 && data.modId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.format is string && data.format.size() >= 1 && data.format.size() <= 20 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /mods/{modId} {
+      allow get: if isSignedIn() &&
+                    isValidId(modId) &&
+                    (existing().status == 'PUBLISHED' || existing().authorId == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+                     (existing().status == 'PUBLISHED' || existing().authorId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(modId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().downloadCount == 0 &&
+                       incoming().ratingSum == 0 &&
+                       incoming().ratingCount == 0 &&
+                       incoming().ratingAvg == 0 &&
+                       incoming().keys().hasAll([
+                         'authorId', 'authorName', 'title', 'summary', 'description',
+                         'category', 'subCategory', 'format', 'modVersion', 'mcVersion',
+                         'fileName', 'fileSizeBytes', 'chunkCount', 'coverPreset',
+                         'tags', 'changelog', 'status', 'downloadCount',
+                         'ratingSum', 'ratingCount', 'ratingAvg', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'authorId', 'authorName', 'title', 'summary', 'description',
+                         'category', 'subCategory', 'format', 'modVersion', 'mcVersion',
+                         'fileName', 'fileSizeBytes', 'chunkCount', 'coverPreset',
+                         'coverBase64', 'externalUrl', 'tags', 'changelog', 'status',
+                         'downloadCount', 'ratingSum', 'ratingCount', 'ratingAvg',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidModItem(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(modId) &&
+                       isValidModItem(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Tier 1: Author updates mod metadata or publishes after chunk upload
+                         (
+                           existing().authorId == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'authorName', 'title', 'summary', 'description',
+                             'category', 'subCategory', 'format', 'modVersion', 'mcVersion',
+                             'fileName', 'fileSizeBytes', 'chunkCount', 'coverPreset',
+                             'coverBase64', 'externalUrl', 'tags', 'changelog', 'status', 'updatedAt'
+                           ])
+                         ) ||
+                         // Tier 2: Any signed-in downloader increments downloadCount by 1 on published mod
+                         (
+                           existing().status == 'PUBLISHED' &&
+                           incoming().status == 'PUBLISHED' &&
+                           incoming().downloadCount == existing().downloadCount + 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['downloadCount'])
+                         ) ||
+                         // Tier 3: Any signed-in reviewer updates rating aggregates on published mod
+                         (
+                           existing().status == 'PUBLISHED' &&
+                           incoming().status == 'PUBLISHED' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['ratingSum', 'ratingCount', 'ratingAvg'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidId(modId) &&
+                       existing().authorId == request.auth.uid;
+
+      match /chunks/{chunkId} {
+        allow get: if isSignedIn() &&
+                      isValidId(modId) &&
+                      isValidId(chunkId) &&
+                      (existing().authorId == request.auth.uid ||
+                       get(/databases/$(database)/documents/mods/$(modId)).data.status == 'PUBLISHED');
+
+        allow list: if isSignedIn() &&
+                       existing().authorId == request.auth.uid;
+
+        allow create: if isSignedIn() &&
+                         isValidId(modId) &&
+                         isValidId(chunkId) &&
+                         incoming().authorId == request.auth.uid &&
+                         incoming().modId == modId &&
+                         incoming().keys().hasAll(['modId', 'authorId', 'chunkIndex', 'dataBase64', 'createdAt']) &&
+                         incoming().keys().hasOnly(['modId', 'authorId', 'chunkIndex', 'dataBase64', 'createdAt']) &&
+                         isValidModChunk(incoming()) &&
+                         exists(/databases/$(database)/documents/mods/$(modId)) &&
+                         get(/databases/$(database)/documents/mods/$(modId)).data.authorId == request.auth.uid;
+
+        allow update: if isSignedIn() &&
+                         isValidId(modId) &&
+                         isValidId(chunkId) &&
+                         existing().authorId == request.auth.uid &&
+                         incoming().authorId == existing().authorId &&
+                         incoming().modId == existing().modId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidModChunk(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['chunkIndex', 'dataBase64']);
+
+        allow delete: if isSignedIn() &&
+                         isValidId(modId) &&
+                         isValidId(chunkId) &&
+                         existing().authorId == request.auth.uid;
+      }
+
+      match /reviews/{reviewId} {
+        allow get: if isSignedIn() &&
+                      isValidId(modId) &&
+                      isValidId(reviewId) &&
+                      (existing().userId == request.auth.uid || existing().modStatus == 'PUBLISHED');
+
+        allow list: if isSignedIn() &&
+                       (existing().userId == request.auth.uid || existing().modStatus == 'PUBLISHED');
+
+        allow create: if isSignedIn() &&
+                         isValidId(modId) &&
+                         isValidId(reviewId) &&
+                         reviewId == request.auth.uid &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().modId == modId &&
+                         incoming().keys().hasAll(['modId', 'modStatus', 'userId', 'userName', 'rating', 'comment', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['modId', 'modStatus', 'userId', 'userName', 'rating', 'comment', 'createdAt', 'updatedAt']) &&
+                         isValidModReview(incoming()) &&
+                         exists(/databases/$(database)/documents/mods/$(modId)) &&
+                         get(/databases/$(database)/documents/mods/$(modId)).data.status == 'PUBLISHED';
+
+        allow update: if isSignedIn() &&
+                         isValidId(modId) &&
+                         isValidId(reviewId) &&
+                         reviewId == request.auth.uid &&
+                         existing().userId == request.auth.uid &&
+                         incoming().userId == existing().userId &&
+                         incoming().modId == existing().modId &&
+                         incoming().modStatus == existing().modStatus &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidModReview(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment', 'userName', 'updatedAt']);
+
+        allow delete: if isSignedIn() &&
+                         isValidId(modId) &&
+                         isValidId(reviewId) &&
+                         existing().userId == request.auth.uid;
+      }
+    }
+
+    match /users/{userId}/bookmarks/{modId} {
+      allow get: if isSignedIn() &&
+                    request.auth.uid == userId &&
+                    isValidId(modId);
+
+      allow list: if isSignedIn() &&
+                     request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(modId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().modId == modId &&
+                       incoming().keys().hasAll(['userId', 'modId', 'title', 'category', 'format', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'modId', 'title', 'category', 'format', 'createdAt']) &&
+                       isValidBookmark(incoming());
+
+      allow delete: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(modId);
+    }
+  }
+}

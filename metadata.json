@@ -1,0 +1,6 @@
+{
+  "name": "CraftVault",
+  "description": "Aplikasi komunitas untuk mengunggah, mencari, dan mengunduh mod, addon, texture pack, shader, dan world Minecraft dengan sistem kategori lengkap.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

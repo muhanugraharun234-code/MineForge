@@ -1,0 +1,122 @@
+{
+  "entities": {
+    "ModItem": {
+      "title": "ModItem",
+      "description": "Metadata for a Minecraft mod or addon uploaded by a creator.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "description": "Firebase Auth UID of the creator" },
+        "authorName": { "type": "string", "description": "Display name of the creator" },
+        "title": { "type": "string", "description": "Mod or addon title" },
+        "summary": { "type": "string", "description": "Short summary shown in catalog cards" },
+        "description": { "type": "string", "description": "Full mod description and install guide" },
+        "category": { "type": "string", "enum": ["MOD", "ADDON", "BEHAVIOR_PACK", "RESOURCE_PACK"] },
+        "subCategory": { "type": "string", "enum": ["WEAPONS_ARMOR", "MOBS_BOSSES", "TECH_REDSTONE", "BIOMES_WORLDS", "UTILITY_UI", "MAGIC_RPG", "SURVIVAL", "FURNITURE"] },
+        "format": { "type": "string", "enum": ["MCADDON", "MCPACK", "MCWORLD", "ZIP"] },
+        "modVersion": { "type": "string" },
+        "mcVersion": { "type": "string" },
+        "fileName": { "type": "string" },
+        "fileSizeBytes": { "type": "integer" },
+        "chunkCount": { "type": "integer" },
+        "coverPreset": { "type": "string" },
+        "coverBase64": { "type": "string" },
+        "externalUrl": { "type": "string" },
+        "tags": { "type": "array" },
+        "changelog": { "type": "string" },
+        "status": { "type": "string", "enum": ["UPLOADING", "PUBLISHED"] },
+        "downloadCount": { "type": "integer" },
+        "ratingSum": { "type": "number" },
+        "ratingCount": { "type": "integer" },
+        "ratingAvg": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "title",
+        "summary",
+        "description",
+        "category",
+        "subCategory",
+        "format",
+        "modVersion",
+        "mcVersion",
+        "fileName",
+        "fileSizeBytes",
+        "chunkCount",
+        "coverPreset",
+        "tags",
+        "changelog",
+        "status",
+        "downloadCount",
+        "ratingSum",
+        "ratingCount",
+        "ratingAvg",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ModChunk": {
+      "title": "ModChunk",
+      "description": "Base64-encoded binary slice of a mod/addon package.",
+      "type": "object",
+      "properties": {
+        "modId": { "type": "string" },
+        "authorId": { "type": "string" },
+        "chunkIndex": { "type": "integer" },
+        "dataBase64": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["modId", "authorId", "chunkIndex", "dataBase64", "createdAt"]
+    },
+    "ModReview": {
+      "title": "ModReview",
+      "description": "Community rating and review for a published mod.",
+      "type": "object",
+      "properties": {
+        "modId": { "type": "string" },
+        "modStatus": { "type": "string", "enum": ["PUBLISHED"] },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["modId", "modStatus", "userId", "userName", "rating", "comment", "createdAt", "updatedAt"]
+    },
+    "BookmarkItem": {
+      "title": "BookmarkItem",
+      "description": "User-saved favorite mod or addon.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "modId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "format": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "modId", "title", "category", "format", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/mods/{modId}": {
+      "schema": { "$ref": "#/entities/ModItem" },
+      "description": "Community Minecraft mods and addons catalog."
+    },
+    "/mods/{modId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/ModChunk" },
+      "description": "Chunked binary file storage for mod packages."
+    },
+    "/mods/{modId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ModReview" },
+      "description": "User reviews keyed by reviewer UID."
+    },
+    "/users/{userId}/bookmarks/{modId}": {
+      "schema": { "$ref": "#/entities/BookmarkItem" },
+      "description": "Per-user bookmarked mods and addons."
+    }
+  }
+}
