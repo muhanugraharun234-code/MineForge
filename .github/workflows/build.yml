@@ -35,6 +35,7 @@ jobs:
       - name: Prepare Firebase config, keystore, and env files
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
           [ -f .env.example ] || touch .env.example
 
@@ -47,10 +48,15 @@ jobs:
             exit 1
           fi
 
+          if [ ! -f debug.keystore.base64 ] && [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' > debug.keystore.base64
+          fi
+
           if [ -f debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore
-          elif [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          else
+            echo "::error::File debug.keystore.base64 atau Secret DEBUG_KEYSTORE_BASE64 diperlukan agar SHA-1 APK cocok dengan Firebase Google Sign-In."
+            exit 1
           fi
 
       - name: Build Debug APK
